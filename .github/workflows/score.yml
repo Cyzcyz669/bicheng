@@ -1,0 +1,37 @@
+name: 收录成绩
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: leaderboard
+  cancel-in-progress: false
+jobs:
+  score:
+    if: startsWith(github.event.issue.title, '碧城成绩')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - id: s
+        env:
+          BODY: ${{ github.event.issue.body }}
+          USER_LOGIN: ${{ github.event.issue.user.login }}
+        run: node scripts/score.js
+      - if: steps.s.outputs.changed == 'true'
+        run: |
+          git config user.name "bicheng-bot"
+          git config user.email "bicheng-bot@users.noreply.github.com"
+          git add leaderboard.json
+          git commit -m "成绩：${{ github.event.issue.user.login }}"
+          git pull --rebase
+          git push
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body-file reply.txt
+          gh issue close ${{ github.event.issue.number }} --repo ${{ github.repository }}
